@@ -19,7 +19,7 @@
   h1{margin:0;font-size:22px}
   .sub{color:var(--muted);font-size:12px}
   .wrap{padding:0 28px 32px}
-  .filters{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;background:var(--card);border:1px solid var(--border-l);border-radius:10px;padding:14px 16px;margin:12px 0}
+  .filters{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;background:var(--card);border:1px solid var(--border-l);border-radius:10px;padding:14px 16px;margin:12px 0;position:sticky;top:0;z-index:100;box-shadow:0 4px 12px rgba(0,0,0,.08)}
   .f{display:flex;flex-direction:column;gap:4px}
   .f label{font-size:12px;color:var(--muted)}
   select,input{font:inherit;padding:6px 8px;border:1px solid var(--border);border-radius:6px;background:#fff;min-width:120px}
@@ -51,7 +51,8 @@
   .oos{background:var(--err-bg);color:var(--up)}
   .low{background:var(--warn-bg);color:var(--warn)}
   .up{color:var(--up)} .down{color:var(--down)}
-  .tbl{max-height:560px;overflow:auto}
+  .tbl{max-height:70vh;overflow:auto}
+  .tbl thead th{position:sticky;top:0;z-index:5;background:var(--card);box-shadow:0 1px 0 var(--border)}
   a{color:var(--primary);text-decoration:none}
   #msg{padding:40px;text-align:center;color:var(--muted)}
   .thumb{position:relative;width:56px;height:56px;border:1px solid var(--border-l);border-radius:6px;background:#fff;display:flex;align-items:center;justify-content:center}
@@ -68,7 +69,7 @@
 </head>
 <body>
 <header>
-  <div><h1>📊 插页相册·拍立得·纸芯插页 竞品监控看板</h1><div class="sub">数据口径：每日前台采集 · 竞品=近3个月销量Top10（排除我方品牌）· 我方=各站点销量前3</div></div>
+  <div><h1>📊 插页相册·拍立得·纸芯插页 竞品监控看板</h1><div class="sub">数据口径：每日前台采集 · 竞品=插页相册/拍立得/纸芯插页 各站点近3个月销量Top5（排除我方品牌）· 我方=各类目销量前3 + 四组监控父单</div></div>
   <div class="sub" id="updated"></div>
 </header>
 <div class="wrap">
@@ -77,6 +78,7 @@
     <div class="f"><label>开始日期</label><input type="date" id="fFrom"></div>
     <div class="f"><label>结束日期</label><input type="date" id="fTo"></div>
     <div class="f"><label>快捷</label><div class="seg" id="quick"><button data-d="7">7天</button><button data-d="14">14天</button><button data-d="30" class="on">30天</button><button data-d="90">90天</button></div></div>
+    <div class="f"><label>品类</label><select id="fType"><option value="all">全部品类</option><option>插页相册</option><option>拍立得</option><option>纸芯插页</option></select></div>
     <div class="f"><label>品牌</label><select id="fBrand"></select></div>
     <div class="f"><label>类型</label><div class="seg" id="fRole"><button data-r="all" class="on">全部</button><button data-r="comp">竞品</button><button data-r="own">我方</button></div></div>
     <div class="f"><label>&nbsp;</label><button class="btn" id="csv">⬇ 导出CSV</button></div>
@@ -107,7 +109,7 @@
 // 页面同目录的 data.json 由 competitor_monitor.py 每天自动生成并推送
 let RAW = window.DASH_DATA || null;
 const $ = id => document.getElementById(id);
-const state = { cpn: 'coupon', site: 'US', brand: 'all', role: 'all', from: '', to: '', sel: new Set(), sortKey: 'sub_bsr', sortAsc: true };
+const state = { cpn: 'coupon', site: 'US', brand: 'all', ptype: 'all', role: 'all', from: '', to: '', sel: new Set(), sortKey: 'sub_bsr', sortAsc: true };
 
 function boot(data) {
   RAW = data.rows;
@@ -133,6 +135,7 @@ function setQuick(days) {
 function bind() {
   $('fSite').onchange = e => { state.site = e.target.value; state.brand = 'all'; state.sel.clear(); refreshBrands(); render(); };
   $('fBrand').onchange = e => { state.brand = e.target.value; state.sel.clear(); render(); };
+  $('fType').onchange = e => { state.ptype = e.target.value; state.brand = 'all'; state.sel.clear(); refreshBrands(); render(); };
   $('fFrom').onchange = e => { state.from = e.target.value; clearQuick(); render(); };
   $('fTo').onchange = e => { state.to = e.target.value; clearQuick(); render(); };
   document.querySelectorAll('#quick button').forEach(b => b.onclick = () => { setQuick(+b.dataset.d); render(); });
@@ -150,7 +153,7 @@ function bind() {
 }
 function clearQuick() { document.querySelectorAll('#quick button').forEach(b => b.classList.remove('on')); }
 function refreshBrands() {
-  const brands = [...new Set(RAW.filter(r => r.site === state.site && (state.role === 'all' || r.role === state.role)).map(r => r.brand))].sort();
+  const brands = [...new Set(RAW.filter(r => r.site === state.site && (state.ptype === 'all' || r.ptype === state.ptype) && (state.role === 'all' || r.role === state.role)).map(r => r.brand))].sort();
   $('fBrand').innerHTML = '<option value="all">全部品牌</option>' + brands.map(b => `<option>${b}</option>`).join('');
   $('fBrand').value = state.brand;
 }
@@ -158,7 +161,8 @@ function refreshBrands() {
 // ================= 计算 =================
 function filtered() {
   return RAW.filter(r => r.site === state.site && r.date >= state.from && r.date <= state.to
-    && (state.brand === 'all' || r.brand === state.brand) && (state.role === 'all' || r.role === state.role));
+    && (state.brand === 'all' || r.brand === state.brand) && (state.ptype === 'all' || r.ptype === state.ptype)
+    && (state.role === 'all' || r.role === state.role));
 }
 function byAsin(rows) {
   const m = {};
@@ -174,7 +178,7 @@ function summary(groups) {
     const prevSub = prevWith('sub_bsr'), prevBig = prevWith('bsr'), prevPrice = prevWith('price');
     const fp = a.find(x => x.price != null)?.price, lp = [...a].reverse().find(x => x.price != null)?.price;
     const oosDays = a.filter(x => x.stock === '缺货').length;
-    return { asin, brand: last.brand, role: last.role, price: lp,
+    return { asin, brand: last.brand, parent: last.parent, ptype: last.ptype, role: last.role, price: lp,
       dPrice: prevPrice && last.price ? Math.round((last.price - prevPrice) * 100) / 100 : null, price0: prevPrice, sub_bsr: last.sub_bsr,
       dBsr: prevSub && last.sub_bsr ? prevSub - last.sub_bsr : null, sub0: prevSub,
       bestBsr: Math.min(...a.map(x => x.sub_bsr || 1e9)), stock: last.stock, oosDays, sub_cat: last.sub_cat,
@@ -224,7 +228,7 @@ function renderKpis(sum) {
 }
 
 const COLS = [
-  ['img','主图'],['role','类型'],['brand','品牌'],['asin','ASIN'],['price','当前价'],['dPrice','价格变化(较上次)'],
+  ['img','主图'],['role','类型'],['ptype','品类'],['brand','品牌 / 我方父单'],['asin','ASIN'],['price','当前价'],['dPrice','价格变化(较上次)'],
   ['sub_bsr','小类排名'],['dBsr','小类变化(较上次)'],['bestBsr','小类最佳'],['sub_cat','小类名称'],
   ['bsr','大类排名'],['dBig','大类变化(较上次)'],['big_cat','大类名称'],['cpnNow','当前优惠'],['cpnDays','优惠天数'],['stock','库存'],['oosDays','缺货天数']
 ];
@@ -252,7 +256,7 @@ function renderTable(sum) {
       </div>` : '<div class="thumb empty">-</div>';
     return `<tr data-a="${s.asin}" class="${state.sel.has(s.asin) ? 'sel' : ''}">
       <td>${img}</td>
-      <td><span class="tag ${s.role}">${s.role === 'own' ? '我方' : '竞品'}</span></td><td>${s.brand}</td>
+      <td><span class="tag ${s.role}">${s.role === 'own' ? '我方' : '竞品'}</span></td><td>${s.ptype || '-'}</td><td>${s.role === 'own' && s.parent ? '<b>' + s.parent + '</b><div class="hint">' + s.brand + '</div>' : s.brand}</td>
       <td><a href="${s.url}" target="_blank" onclick="event.stopPropagation()">${s.asin}</a></td>
       <td class="n">${s.price != null ? c + s.price.toFixed(2) : '-'}</td><td class="n">${dp}</td>
       <td class="n">${s.sub_bsr ? '#' + s.sub_bsr : '-'}</td><td class="n">${db}</td><td class="n">${s.bestBsr < 1e9 ? '#' + s.bestBsr : '-'}</td>
@@ -274,7 +278,7 @@ function renderCharts(groups, sum) {
   const ts = d => Date.parse(d + 'T00:00:00Z');
   const mk = key => show.map(a => {
     const g = groups[a], own = g[0].role === 'own';
-    return { name: `${g[0].brand} ${a}`, dashStyle: own ? 'Solid' : 'ShortDash', lineWidth: own ? 3 : 1.6,
+    return { name: own && g[0].parent ? `【我方】${g[0].parent}` : `${g[0].brand} ${a}`, dashStyle: own ? 'Solid' : 'ShortDash', lineWidth: own ? 3 : 1.6,
       data: g.map(x => [ts(x.date), x[key] ?? null]), marker: { radius: 2.5 } };
   });
   const base = (title, rev, prefix) => ({
@@ -282,7 +286,14 @@ function renderCharts(groups, sum) {
     title: { text: null }, credits: { enabled: false },
     xAxis: { type: 'datetime', labels: { format: '{value:%m-%d}' } },
     yAxis: { title: { text: title }, reversed: rev, allowDecimals: !rev, min: rev ? 1 : null },
-    tooltip: { shared: true, xDateFormat: '%Y-%m-%d', valuePrefix: prefix || '', valueDecimals: rev ? 0 : 2 },
+    tooltip: { shared: true, useHTML: true, xDateFormat: '%Y-%m-%d',
+      // 悬浮框按数值排序：排名图从第 1 名往后排，价格图从低到高；无数据的点不显示
+      formatter: function () {
+        const pts = (this.points || []).filter(p => p.y != null).sort((a, b) => a.y - b.y);
+        const fmt = v => (prefix || '') + (rev ? Highcharts.numberFormat(v, 0, '.', ',') : Highcharts.numberFormat(v, 2, '.', ','));
+        return `<span style="font-size:11px">${Highcharts.dateFormat('%Y-%m-%d', this.x)}</span><br>`
+          + pts.map((p, i) => `<span style="color:${p.color}">●</span> ${i + 1}. ${p.series.name}：<b>${fmt(p.y)}</b>`).join('<br>');
+      } },
     legend: { itemStyle: { fontWeight: 400, fontSize: '11px' } },
     plotOptions: { series: { connectNulls: false, animation: { duration: 400 } } },
   });
@@ -293,7 +304,7 @@ function renderCharts(groups, sum) {
   // Coupon 趋势：阶梯线，折扣% ；tooltip 显示优惠类型和原文
   const cpnSeries = show.map(a => {
     const g = groups[a], own = g[0].role === 'own';
-    return { name: `${g[0].brand} ${a}`, step: 'left', dashStyle: own ? 'Solid' : 'ShortDash', lineWidth: own ? 3 : 1.6,
+    return { name: own && g[0].parent ? `【我方】${g[0].parent}` : `${g[0].brand} ${a}`, step: 'left', dashStyle: own ? 'Solid' : 'ShortDash', lineWidth: own ? 3 : 1.6,
       data: g.map(x => ({ x: ts(x.date), y: isCpn(x) ? (x.coupon_pct || 0) : 0, t: isCpn(x) ? x.coupon_type : '无', c: isCpn(x) ? x.coupon : '' })) };
   });
   chartC = Highcharts.chart('cCpn', { ...base('折扣 %', false, ''),
@@ -304,7 +315,7 @@ function renderCharts(groups, sum) {
 }
 
 function exportCsv() {
-  const rows = filtered(), keys = ['date','site','role','brand','asin','price','sub_bsr','sub_cat','bsr','big_cat','coupon_type','coupon_pct','coupon','stock','image','image_id'];
+  const rows = filtered(), keys = ['date','site','role','ptype','parent','brand','asin','price','sub_bsr','sub_cat','bsr','big_cat','coupon_type','coupon_pct','coupon','stock','image','image_id'];
   const csv = '\ufeff' + keys.join(',') + '\n' + rows.map(r => keys.map(k => `"${r[k] ?? ''}"`).join(',')).join('\n');
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
