@@ -258,7 +258,7 @@ function renderStruct() {
         <td class="n">${pct(x.lead_share)}</td><td class="n">${x.n_variants ?? '-'}</td>
         <td class="n">${lo != null ? c + lo + (hi !== lo ? '~' + c + hi : '') : '-'}</td></tr>`;
     }).join('');
-    const t1 = `<table><tr><th>同档竞品引流款</th><th>容量</th><th>前台价</th><th>差价</th><th>占父体销量</th><th>变体数</th><th>全部子体价格</th></tr>
+    const t1 = `<table><tr><th>${g.basis === '同款' ? '同款竞品（外观同类）' : '同档竞品引流款'}</th><th>容量</th><th>前台价</th><th>差价</th><th>占父体销量</th><th>变体数</th><th>全部子体价格</th></tr>
       <tr style="background:var(--primary-bg)"><td><b>我方 ${o.name}</b><div class="hint">${o.asin}</div></td><td class="n">${o.cap ?? '-'}</td>
         <td class="n"><b>${o.price != null ? c + o.price.toFixed(2) : '-'}</b></td><td></td><td class="n">${pct(o.lead_share)}</td>
         <td class="n">${(o.children || []).length || '-'}</td><td></td></tr>
@@ -270,7 +270,8 @@ function renderStruct() {
         <td class="hint">${r.comps.map(x => x.brand + ' ' + c + x.price).join('；') || '竞品无同规格'}</td></tr>`).join('');
     const t2 = `<table><tr><th>同规格对位</th><th>我方价</th><th>竞品均价</th><th>差价</th><th>竞品同规格子体</th></tr>
       ${sp || '<tr><td colspan=5 class="hint">变体价格明天采集后显示</td></tr>'}</table>`;
-    const head = g.diff != null ? `同档竞品引流款均价 ${c}${g.comp_avg}，差价 ${dfmt(g.same_cap_diff ?? g.diff, c)}${g.same_cap_diff != null ? '（同容量）' : ''}` : '';
+    const bs = g.basis === '同款' ? '同款（外观同类）' : '同档';
+    const head = g.diff != null ? `${bs}竞品引流款均价 ${c}${g.comp_avg}，差价 ${dfmt(g.same_cap_diff ?? g.diff, c)}${g.same_cap_diff != null ? '（同容量）' : ''}` : '';
     return `<div class="sg${g.raise ? ' raise' : ''}"><h4>${g.ptype} · ${g.tier} ｜ ${o.name}
         ${g.raise ? '<span class="badge">💡 可试提价</span>' : ''}</h4>
       <div class="hint" style="margin-bottom:6px">${head}</div>
