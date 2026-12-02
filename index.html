@@ -51,6 +51,10 @@
   .oos{background:var(--err-bg);color:var(--up)}
   .low{background:var(--warn-bg);color:var(--warn)}
   .up{color:var(--up)} .down{color:var(--down)}
+  .specline{font-size:12px;line-height:1.7;white-space:nowrap}
+  .chip{display:inline-block;padding:1px 7px;margin:2px 3px 2px 0;border:1px solid var(--border-l);border-radius:10px;font-size:11px;background:#fff}
+  .chip.on{border-color:var(--primary);background:var(--primary-bg);font-weight:600}
+  tr.sub td{padding-top:0!important;border-bottom:1px solid var(--border-l)}
   .sg{border:1px solid var(--border-l);border-radius:8px;padding:10px 12px;margin:8px 0}
   .sg.raise{border-color:#f59e0b;background:#fffbeb}
   .sg h4{margin:0 0 6px;font-size:14px}
@@ -235,6 +239,7 @@ function render() {
 // ================= 父单结构 · 与竞品比价 =================
 let STRUCT = null;
 fetch('structure.json?t=' + Date.now()).then(r => r.ok ? r.json() : null).then(d => { STRUCT = d; renderStruct(); }).catch(() => {});
+const DOMAIN = {US:'www.amazon.com',UK:'www.amazon.co.uk',DE:'www.amazon.de',FR:'www.amazon.fr',IT:'www.amazon.it',ES:'www.amazon.es'};
 const pct = v => v == null ? '-' : (v * 100).toFixed(0) + '%';
 // 差价：竞品 − 我方；>0 竞品更贵（我方有提价空间，绿色），<0 竞品更便宜（红色）
 const dfmt = (d, c) => d == null ? '<span class="hint">-</span>'
@@ -251,29 +256,35 @@ function renderStruct() {
   + gs.map(g => {
     const o = g.own;
     // ① 引流款 vs 同档竞品引流款
+    const ladder = (sp, mineCap) => (sp || []).filter(v => v.cap).map(v =>
+      `<span class="chip${v.cap === mineCap ? ' on' : ''}">${v.cap}张${v.pack > 1 ? '×' + v.pack : ''} ${v.price != null ? c + v.price : '<span class="hint">未取价</span>'}${v.n_colors > 1 ? `<span class="hint">·${v.n_colors}色</span>` : ''}</span>`).join(' ') || '<span class="hint">无规格变体</span>';
     const comps = g.comps.slice().sort((a, b) => (a.price ?? 1e9) - (b.price ?? 1e9)).map(x => {
-      const vs = (x.variants || []).filter(v => v.price).sort((a, b) => a.price - b.price);
+      const vs = (x.specs || []).filter(v => v.price).sort((a, b) => a.price - b.price);
       const lo = vs.length ? vs[0].price : null, hi = vs.length ? vs[vs.length - 1].price : null;
       return `<tr><td>${thumb(x)}</td><td>${x.brand}<div class="hint"><a href="${x.url || '#'}" target="_blank">${x.asin}</a></div></td>
         <td class="n">${x.sub_bsr ? '#' + x.sub_bsr : '-'}${x.bsr_from ? '<div class="hint" style="font-size:10px">' + x.bsr_from.slice(5) + '</div>' : ''}</td><td class="n">${x.cap ?? '-'}</td>
         <td class="n">${x.price != null ? c + x.price.toFixed(2) : '-'}</td><td class="n">${dfmt(x.diff, c)}</td>
         <td class="n">${pct(x.lead_share)}</td><td class="n">${x.n_variants ?? '-'}</td>
-        <td class="n">${lo != null ? c + lo + (hi !== lo ? '~' + c + hi : '') : '-'}</td></tr>`;
+        <td class="n">${lo != null ? c + lo + (hi !== lo ? '~' + c + hi : '') : '-'}</td></tr>
+        <tr class="sub"><td></td><td colspan="8">${ladder(x.specs, o.cap)}</td></tr>`;
     }).join('');
     const t1 = `<table><tr><th>图</th><th>${g.basis === '同款' ? '同款竞品（外观同类）' : '同档竞品引流款'}</th><th>小类排名</th><th>容量</th><th>前台价</th><th>差价</th><th>占父体销量</th><th>变体数</th><th>全部子体价格</th></tr>
       <tr style="background:var(--primary-bg)"><td>${thumb(o)}</td><td><b>我方 ${o.name}</b><div class="hint"><a href="${o.url || '#'}" target="_blank">${o.asin}</a></div></td>
         <td class="n"><b>${o.sub_bsr ? '#' + o.sub_bsr : '-'}</b>${o.bsr_from ? '<div class="hint" style="font-size:10px">' + o.bsr_from.slice(5) + '</div>' : ''}${o.d_bsr ? `<div class="${o.d_bsr > 0 ? 'down' : 'up'}" style="font-size:11px">${o.d_bsr > 0 ? '↑' : '↓'}${Math.abs(o.d_bsr)}</div>` : ''}</td><td class="n">${o.cap ?? '-'}</td>
         <td class="n"><b>${o.price != null ? c + o.price.toFixed(2) : '-'}</b></td><td></td><td class="n">${pct(o.lead_share)}</td>
         <td class="n">${(o.children || []).length || '-'}</td><td></td></tr>
+      <tr class="sub" style="background:var(--primary-bg)"><td></td><td colspan="8">${ladder(o.specs, o.cap)}</td></tr>
       ${comps || '<tr><td colspan=9 class="hint">无对比竞品</td></tr>'}</table>`;
     // ② 同规格对位：我方各子体规格 vs 竞品同规格子体
     const sp = (g.spec_table || []).map(r => `<tr><td>${r.cap}张${r.pack > 1 ? ' ×' + r.pack + '件套' : ''}</td>
         <td class="n">${c}${r.own_price.toFixed(2)}</td><td class="n">${r.comp_avg != null ? c + r.comp_avg.toFixed(2) : '-'}</td>
         <td class="n">${dfmt(r.diff, c)}</td>
-        <td class="hint">${r.comps.map(x => x.brand + ' ' + c + x.price).join('；') || '竞品无同规格'}</td></tr>`).join('');
-    const t2 = `<table><tr><th>同规格对位</th><th>我方价</th><th>竞品均价</th><th>差价</th><th>竞品同规格子体</th></tr>
-      ${sp || '<tr><td colspan=5 class="hint">变体价格明天采集后显示</td></tr>'}</table>`;
-    const bs = g.basis === '同款' ? '同款（外观同类）' : '同档';
+        <td>${r.comps.map(x => `<div class="specline"><a href="https://${DOMAIN[state.site]}/dp/${x.asin}" target="_blank">${x.brand}</a>：`
+            + x.prices.map(p => `${c}${p.price.toFixed(2)}<span class="hint">×${p.n}</span>`).join('、') + '</div>').join('')
+          || '<span class="hint">竞品无同规格</span>'}</td></tr>`).join('');
+    const t2 = `<table><tr><th>同规格对位</th><th>我方价</th><th>竞品均价</th><th>差价</th><th>竞品同规格子体（价格×变体数）</th></tr>
+      ${sp || '<tr><td colspan=5 class="hint">暂无可对位的规格（明天采集后补齐子体价格）</td></tr>'}</table>`;
+    const bs = g.basis === '同款' ? '同款（外观同类）' : (g.basis || '同档');
     const head = g.diff != null ? `${bs}竞品引流款均价 ${c}${g.comp_avg}，差价 ${dfmt(g.same_cap_diff ?? g.diff, c)}${g.same_cap_diff != null ? '（同容量）' : ''}` : '';
     return `<div class="sg${g.raise ? ' raise' : ''}"><h4>${g.ptype} · ${g.tier} ｜ ${o.name}
         ${g.raise ? '<span class="badge">💡 可试提价</span>' : ''}
