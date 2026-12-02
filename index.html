@@ -277,10 +277,10 @@ function renderStruct() {
       ${comps || '<tr><td colspan=9 class="hint">无对比竞品</td></tr>'}</table>`;
     // ② 同规格对位：我方各子体规格 vs 竞品同规格子体
     const sp = (g.spec_table || []).map(r => `<tr><td>${r.cap}张${r.pack > 1 ? ' ×' + r.pack + '件套' : ''}</td>
-        <td class="n">${c}${r.own_price.toFixed(2)}</td><td class="n">${r.comp_avg != null ? c + r.comp_avg.toFixed(2) : '-'}</td>
+        <td class="n">${r.own_price != null ? c + (+r.own_price).toFixed(2) : '-'}</td><td class="n">${r.comp_avg != null ? c + r.comp_avg.toFixed(2) : '-'}</td>
         <td class="n">${dfmt(r.diff, c)}</td>
-        <td>${r.comps.map(x => `<div class="specline"><a href="https://${DOMAIN[state.site]}/dp/${x.asin}" target="_blank">${x.brand}</a>：`
-            + x.prices.map(p => `${c}${p.price.toFixed(2)}<span class="hint">×${p.n}</span>`).join('、') + '</div>').join('')
+        <td>${(r.comps || []).map(x => `<div class="specline"><a href="https://${DOMAIN[state.site]}/dp/${x.asin}" target="_blank">${x.brand}</a>：`
+            + (x.prices || (x.price != null ? [{price: x.price, n: x.n || 1}] : [])).map(p => `${c}${(+p.price).toFixed(2)}${p.n > 1 ? `<span class="hint">×${p.n}</span>` : ''}`).join('、') + '</div>').join('')
           || '<span class="hint">竞品无同规格</span>'}</td></tr>`).join('');
     const t2 = `<table><tr><th>同规格对位</th><th>我方价</th><th>竞品均价</th><th>差价</th><th>竞品同规格子体（价格×变体数）</th></tr>
       ${sp || '<tr><td colspan=5 class="hint">暂无可对位的规格（明天采集后补齐子体价格）</td></tr>'}</table>`;
