@@ -131,7 +131,7 @@ const state = { cpn: 'coupon', site: 'US', brand: 'all', ptype: 'all', tier: 'al
 
 function boot(data) {
   RAW = data.rows;
-  $('updated').textContent = '最近更新：' + data.updated;
+  $('updated').textContent = '最近更新（北京时间）：' + data.updated + '｜日期为站点当地日期（美国站=北京采集日−1天）';
   const sites = ['US','UK','DE','FR','IT','ES'].filter(s => RAW.some(r => r.site === s));
   $('fSite').innerHTML = sites.map(s => `<option>${s}</option>`).join('');
   state.site = sites[0];
